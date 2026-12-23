@@ -1,0 +1,19 @@
+{% load static %}<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>생각잡이</title><link rel="stylesheet" href="{% static 'memos/style.css' %}?v=20"></head>
+<body>
+{% include 'memos/icons.html' %}
+<header>
+  <h1><mark>생각잡이</mark></h1>
+  <a href="{% url 'talk' %}"><svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg>대화 화면</a>
+</header>
+<p id="notice" class="notice" role="alert" hidden></p>
+<main id="memos"></main>
+<footer><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="quiet">로그아웃</button></form></footer>
+<section id="composer" aria-label="생각 잡기">
+  <textarea id="text" rows="1" placeholder="글로 적기" aria-label="떠오른 생각"></textarea>
+  <button type="button" id="save" class="round" aria-label="말하기" data-talk="{% url 'talk' %}"></button>
+</section>
+<script src="{% static 'memos/common.js' %}?v=20" defer></script>
+<script src="{% static 'memos/app.js' %}?v=20" defer></script>
+</body></html>

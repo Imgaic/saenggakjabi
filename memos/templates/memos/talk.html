@@ -1,0 +1,25 @@
+{% load static %}<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>말하기 · 생각잡이</title><link rel="stylesheet" href="{% static 'memos/style.css' %}?v=20"></head>
+<body class="talking" data-mic="{% static 'memos/mic.js' %}?v=20">
+{% csrf_token %}{% include 'memos/icons.html' %}
+<header>
+  <h1><mark>생각잡이</mark></h1>
+  <a href="{% url 'home' %}"><svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg>메모 보기</a>
+</header>
+<main id="talk">
+  <p id="idea"></p>
+  <textarea id="edit" rows="2" hidden></textarea>
+</main>
+<section id="panel" aria-label="말하기">
+  <p id="notice" class="notice" role="alert" hidden></p>
+  <p id="state"><span id="doing" role="status"></span><span id="seconds" aria-hidden="true"></span></p>
+  <div class="dock">
+    <button type="button" id="left" class="side"></button>
+    <button type="button" id="main"><span class="face"><span id="face"></span><span id="wave" aria-hidden="true"></span><i id="sending"></i></span><span id="label"></span></button>
+    <button type="button" id="right" class="side"></button>
+  </div>
+</section>
+<script src="{% static 'memos/common.js' %}?v=20" defer></script>
+<script src="{% static 'memos/talk.js' %}?v=20" defer></script>
+</body></html>
