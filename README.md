@@ -17,7 +17,7 @@
 
 ## 실행
 
-Python 3.13에서 만들었다.
+Python 3.13에서 만들었다. `python3 --version`이 그보다 낮으면 먼저 새로 설치한다.
 
 ```bash
 python3 -m venv .venv
