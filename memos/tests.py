@@ -1,11 +1,17 @@
+import io
 import json
+import re
 import tempfile
 import uuid
 from datetime import timedelta
+from importlib.util import find_spec
 from pathlib import Path
-from unittest.mock import patch
+from unittest import skipUnless
+from unittest.mock import Mock, patch
 
+from axes.models import AccessAttempt
 from django.contrib.auth.models import User
+from django.core.management import call_command
 from django.test import Client, TestCase
 from django.utils import timezone
 
@@ -180,6 +186,58 @@ class MemoTest(TestCase):
         self.assertEqual((self.root / 'wiki/decisions/book-club.md').read_text(encoding='utf-8'), PAGE)
 
 
+class LoginTest(TestCase):
+    def setUp(self):
+        self.me = User.objects.create_superuser('me', password='right-one')
+
+    def login(self, password, **more):
+        return self.client.post('/login/', {'password': password, **more})
+
+    def test_비밀번호만으로_로그인하고_90일_동안_유지한다(self):
+        self.assertNotContains(self.client.get('/login/'), 'name="username"')
+        self.assertEqual(self.client.get('/api/memos/').status_code, 401)
+        response = self.login('right-one')
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.cookies['sessionid']['max-age'], 90 * 24 * 60 * 60)
+        self.assertEqual(self.client.get('/api/memos/').status_code, 200)
+
+    def test_주인이_아닌_계정의_비밀번호나_계정이_없을_때는_거절한다(self):
+        User.objects.create_user('other', password='other-one')
+        self.assertContains(self.login('other-one', username='other'), '비밀번호가 맞지 않습니다')
+        self.me.delete()
+        self.assertEqual(self.login('right-one').status_code, 200)
+
+    def test_새_비밀번호를_만들면_예전_비밀번호와_로그인은_끊긴다(self):
+        self.login('right-one')
+        out = io.StringIO()
+        call_command('newpassword', stdout=out)
+        made = re.search(r'(\w{4}-){4}\w{4}', out.getvalue()).group()
+        self.assertEqual(self.client.get('/api/memos/').status_code, 401)
+        self.assertEqual((self.login('right-one').status_code, self.login(made).status_code), (200, 302))
+
+    def test_이름을_바꿔_보내도_틀린_횟수는_함께_센다(self):
+        self.assertEqual([self.login('wrong', username=f'n{n}').status_code for n in range(6)], [200, 200, 200, 200, 429, 429])
+
+    def test_다섯_번_틀리면_맞는_비밀번호도_15분_동안_막는다(self):
+        self.assertEqual([self.login('wrong').status_code for _ in range(5)], [200, 200, 200, 200, 429])
+        blocked = self.login('right-one')
+        self.assertEqual(blocked.status_code, 429)
+        self.assertContains(blocked, '15분 뒤에', status_code=429)
+        for minutes, status in ((14, 429), (16, 302)):   # 틀린 시각을 과거로 옮겨 시간이 지난 것처럼 만든다
+            AccessAttempt.objects.update(attempt_time=timezone.now() - timedelta(minutes=minutes))
+            self.assertEqual(self.login('right-one').status_code, status)
+
+    def test_브라우저를_바꿔_가며_틀려도_막는다(self):
+        tries = [Client(headers={'user-agent': f'browser-{n}'}).post('/login/', {'password': 'wrong'}).status_code
+                 for n in range(6)]
+        self.assertEqual(tries, [200, 200, 200, 200, 429, 429])
+
+    def test_로그인에_성공하면_틀린_횟수를_다시_센다(self):
+        for _ in range(2):
+            self.assertEqual([self.login('wrong').status_code for _ in range(4)], [200] * 4)
+            self.assertEqual(self.login('right-one').status_code, 302)
+
+
 class SpeechTest(TestCase):
     def test_마지막_문장_전체가_명령일_때만_명령으로_본다(self):
         for text, want in {
@@ -202,6 +260,32 @@ class SpeechTest(TestCase):
             self.assertEqual(speech.hear(b'00'), '')
         with patch.object(speech, '_hear', return_value='도와줘서 감사합니다.'):
             self.assertEqual(speech.hear(b'00'), '도와줘서 감사합니다.')
+
+    @skipUnless(find_spec('numpy'), '음성 패키지를 설치하지 않음')
+    def test_조용하면_모델을_부르지_않고_말은_앞뒤에_여백을_붙여_넘긴다(self):
+        import numpy as np
+        session = Mock()
+        session.run.return_value.text = ' 확정해. '
+        with patch.object(speech, '_ears', return_value=(None, session)):
+            self.assertEqual(speech.hear(b'\0\0' * speech.RATE), '')
+            session.run.assert_not_called()
+            self.assertEqual(speech.hear(np.full(speech.RATE, 8000, '<i2').tobytes()), '확정해.')
+        sound = session.run.call_args.args[0]
+        self.assertEqual((len(sound), sound.dtype, sound[0], sound[-1]), (speech.RATE * 2, np.float32, 0, 0))
+        self.assertEqual(session.run.call_args.kwargs['language'], 'ko')
+
+    @skipUnless(find_spec('av'), '음성 패키지를 설치하지 않음')
+    def test_목소리를_브라우저가_읽는_작은_파일로_줄인다(self):
+        import av
+        import numpy as np
+        rate = 44100
+        wave = (np.sin(np.arange(rate * 3) * 2 * np.pi * 220 / rate) * 12000).astype(np.int16)
+        small = speech._shrink(wave, rate)
+        self.assertLess(len(small), wave.nbytes / 5)
+        with av.open(io.BytesIO(small)) as f:
+            self.assertEqual((f.streams.audio[0].codec_context.name, f.streams.audio[0].rate), ('aac', rate))
+            seconds = sum(x.samples for x in f.decode(audio=0)) / rate
+        self.assertAlmostEqual(seconds, 3, delta=0.1)
 
     def test_음성_API도_로그인과_입력을_확인한다(self):
         self.assertEqual(self.client.post('/api/speech/hear/').status_code, 401)

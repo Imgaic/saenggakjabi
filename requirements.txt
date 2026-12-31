@@ -1,3 +1,7 @@
 Django>=6.1,<6.2
 anthropic>=2.25,<3
 python-dotenv>=1.2,<2
+# 늘 켜 두는 서버: 로그인 시도 제한, 실행기, CSS와 JS 제공
+django-axes>=9.1,<10
+waitress>=3.0.2,<4
+whitenoise>=6.12,<7

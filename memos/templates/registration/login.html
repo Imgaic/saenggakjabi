@@ -1,11 +1,10 @@
 {% load static %}<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>생각잡이 로그인</title><link rel="stylesheet" href="{% static 'memos/style.css' %}?v=11"></head>
+<meta name="robots" content="noindex"><title>생각잡이 로그인</title><link rel="stylesheet" href="{% static 'memos/style.css' %}?v=11"></head>
 <body class="login"><form method="post">{% csrf_token %}
 <h1><mark>생각잡이</mark></h1>
-{% if form.errors %}<p class="error" role="alert">아이디나 비밀번호가 맞지 않습니다.</p>{% endif %}
-<label>아이디<input name="username" autocomplete="username" required autofocus></label>
-<label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
+{% if cooloff_timedelta %}<p class="error" role="alert">여러 번 틀려서 잠시 막았습니다. 15분 뒤에 다시 해 주세요.</p>{% elif form.errors %}<p class="error" role="alert">비밀번호가 맞지 않습니다.</p>{% endif %}
+<label>비밀번호<input name="password" type="password" autocomplete="current-password" required autofocus></label>
 <input type="hidden" name="next" value="{{ next }}">
 <button class="primary">들어가기</button>
 </form></body></html>
