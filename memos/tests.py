@@ -186,10 +186,27 @@ class MemoTest(TestCase):
 
 class LoginTest(TestCase):
     def setUp(self):
-        User.objects.create_user('me', password='right-one')
+        self.me = User.objects.create_superuser('me', password='right-one')
 
-    def login(self, password, name='me'):
-        return self.client.post('/login/', {'username': name, 'password': password})
+    def login(self, password, **more):
+        return self.client.post('/login/', {'password': password, **more})
+
+    def test_비밀번호만으로_로그인하고_90일_동안_유지한다(self):
+        self.assertNotContains(self.client.get('/login/'), 'name="username"')
+        self.assertEqual(self.client.get('/api/memos/').status_code, 401)
+        response = self.login('right-one')
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.cookies['sessionid']['max-age'], 90 * 24 * 60 * 60)
+        self.assertEqual(self.client.get('/api/memos/').status_code, 200)
+
+    def test_주인이_아닌_계정의_비밀번호나_계정이_없을_때는_거절한다(self):
+        User.objects.create_user('other', password='other-one')
+        self.assertContains(self.login('other-one', username='other'), '비밀번호가 맞지 않습니다')
+        self.me.delete()
+        self.assertEqual(self.login('right-one').status_code, 200)
+
+    def test_이름을_바꿔_보내도_틀린_횟수는_함께_센다(self):
+        self.assertEqual([self.login('wrong', username=f'n{n}').status_code for n in range(6)], [200, 200, 200, 200, 429, 429])
 
     def test_다섯_번_틀리면_맞는_비밀번호도_15분_동안_막는다(self):
         self.assertEqual([self.login('wrong').status_code for _ in range(5)], [200, 200, 200, 200, 429])
@@ -201,7 +218,7 @@ class LoginTest(TestCase):
             self.assertEqual(self.login('right-one').status_code, status)
 
     def test_브라우저를_바꿔_가며_틀려도_막는다(self):
-        tries = [Client(headers={'user-agent': f'browser-{n}'}).post('/login/', {'username': 'me', 'password': 'wrong'}).status_code
+        tries = [Client(headers={'user-agent': f'browser-{n}'}).post('/login/', {'password': 'wrong'}).status_code
                  for n in range(6)]
         self.assertEqual(tries, [200, 200, 200, 200, 429, 429])
 

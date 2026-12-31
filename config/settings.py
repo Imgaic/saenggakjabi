@@ -140,8 +140,9 @@ MAILERS = {
 
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/'
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 90   # 한 번 로그인하면 90일 동안 유지한다
 
-# 로그인을 다섯 번 틀리면 15분 동안 막는다. 폰의 요청도 이 컴퓨터가 보낸 것처럼 들어오므로 주소가 아니라 아이디로 센다
+# 로그인을 다섯 번 틀리면 15분 동안 막는다. 폰의 요청도 이 컴퓨터가 보낸 것처럼 들어오므로 주소가 아니라 계정으로 센다
 AUTHENTICATION_BACKENDS = ['axes.backends.AxesStandaloneBackend', 'django.contrib.auth.backends.ModelBackend']
 AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = timedelta(minutes=15)
