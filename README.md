@@ -12,7 +12,7 @@
 | `memos/services.py` | 상태 바꾸기, 인용 대조, 저장, 파일로 내보내기 |
 | `memos/llm.py` | Claude에 묻고 정해진 형식으로 답 받기 |
 | `memos/wiki.py` | 위키 읽기 (쓰기 함수는 없다) |
-| `memos/speech.py` | 받아쓰기(Whisper), 목소리 만들기(Supertonic), 명령어 알아듣기 |
+| `memos/speech.py` | 받아쓰기(Cohere Transcribe 2), 목소리 만들기(Supertonic), 명령어 알아듣기 |
 | `memos/static/memos/talk.js` | 마이크, 말 조각 나누기, 언제 보낼지 정하기 |
 
 ## 실행
@@ -29,6 +29,8 @@ cp .env.example .env        # 열어서 아래 값을 채운다
 .venv/bin/python manage.py runserver 8010
 ```
 
+윈도우(PowerShell)에서는 `python3` 대신 `py -3.13`, `.venv/bin/` 대신 `.venv\Scripts\`를 쓴다. 한글이 깨지면 먼저 `$env:PYTHONUTF8 = "1"`을 실행한다.
+
 `.env`에는 두 가지가 꼭 있어야 한다.
 
 - `ANTHROPIC_API_KEY`: Claude API 키. 없으면 원문만 저장되고 정리는 되지 않는다.
@@ -40,24 +42,24 @@ cp .env.example .env        # 열어서 아래 값을 채운다
 
 `WIKI_DIR`에는 마크다운 위키 폴더를 적는다. `index.md`가 목차, `wiki/` 아래의 `.md` 파일이 페이지다. 비워 두면 지난 기록 없이 동작한다.
 
-## 음성 (Apple Silicon 맥)
+## 음성
 
-음성이 없어도 글로는 모두 쓸 수 있다.
+음성이 없어도 글로는 모두 쓸 수 있다. 그래픽카드 없이 CPU로 돈다. 윈도우 11(i5-9600KF)에서 확인했고, 맥에서는 이 구성을 아직 돌려 보지 않았다. 맥 전용이던 이전 구성(`mlx-whisper`)은 커밋 `2f0b175`에 있다.
 
 ```bash
 .venv/bin/pip install -r requirements-voice.txt
 ```
 
-모델 두 개를 받아 한 폴더에 두고, 그 폴더를 `.env`의 `VOICE_DIR`에 적는다.
+모델 두 개(약 2.8GB)를 받아 한 폴더에 두고, 그 폴더를 `.env`의 `VOICE_DIR`에 적는다. 비워 두면 이 폴더 옆의 `voice-lab/models`를 본다.
 
-| 폴더 이름 | Hugging Face |
+| 둘 곳 | Hugging Face |
 |---|---|
-| `whisper-turbo` | `mlx-community/whisper-large-v3-turbo` |
-| `supertonic-3` | `Supertone/supertonic-3` |
+| `asr/cohere-transcribe-2.0-Q8_0.gguf` | `handy-computer/cohere-transcribe-2.0-gguf` |
+| `supertonic-3/` | `Supertone/supertonic-3` |
 
 폰의 브라우저는 HTTPS 주소에서만 마이크를 켜 준다. 폰으로 쓰려면 HTTPS 주소를 만들어 `EXTRA_HOSTS`에 적고 `DEBUG`를 비운다.
 
 ## 아직 안 되는 것
 
-- 윈도우에서는 음성이 되지 않는다. `mlx-whisper`와 `afconvert`를 쓰는 `speech.py`를 바꿔야 한다. 글로 쓰는 기능도 윈도우에서는 아직 시험하지 않았다.
+- 짧은 말("확정해", "됐어")은 잘못 들을 때가 있다.
 - 늘 켜 두는 서버로 쓰려면 정적 파일 제공과 로그인 시도 제한을 더해야 한다.

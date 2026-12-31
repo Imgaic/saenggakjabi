@@ -1,9 +1,12 @@
+import io
 import json
 import tempfile
 import uuid
 from datetime import timedelta
+from importlib.util import find_spec
 from pathlib import Path
-from unittest.mock import patch
+from unittest import skipUnless
+from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import User
 from django.test import Client, TestCase
@@ -202,6 +205,32 @@ class SpeechTest(TestCase):
             self.assertEqual(speech.hear(b'00'), '')
         with patch.object(speech, '_hear', return_value='도와줘서 감사합니다.'):
             self.assertEqual(speech.hear(b'00'), '도와줘서 감사합니다.')
+
+    @skipUnless(find_spec('numpy'), '음성 패키지를 설치하지 않음')
+    def test_조용하면_모델을_부르지_않고_말은_앞뒤에_여백을_붙여_넘긴다(self):
+        import numpy as np
+        session = Mock()
+        session.run.return_value.text = ' 확정해. '
+        with patch.object(speech, '_ears', return_value=(None, session)):
+            self.assertEqual(speech.hear(b'\0\0' * speech.RATE), '')
+            session.run.assert_not_called()
+            self.assertEqual(speech.hear(np.full(speech.RATE, 8000, '<i2').tobytes()), '확정해.')
+        sound = session.run.call_args.args[0]
+        self.assertEqual((len(sound), sound.dtype, sound[0], sound[-1]), (speech.RATE * 2, np.float32, 0, 0))
+        self.assertEqual(session.run.call_args.kwargs['language'], 'ko')
+
+    @skipUnless(find_spec('av'), '음성 패키지를 설치하지 않음')
+    def test_목소리를_브라우저가_읽는_작은_파일로_줄인다(self):
+        import av
+        import numpy as np
+        rate = 44100
+        wave = (np.sin(np.arange(rate * 3) * 2 * np.pi * 220 / rate) * 12000).astype(np.int16)
+        small = speech._shrink(wave, rate)
+        self.assertLess(len(small), wave.nbytes / 5)
+        with av.open(io.BytesIO(small)) as f:
+            self.assertEqual((f.streams.audio[0].codec_context.name, f.streams.audio[0].rate), ('aac', rate))
+            seconds = sum(x.samples for x in f.decode(audio=0)) / rate
+        self.assertAlmostEqual(seconds, 3, delta=0.1)
 
     def test_음성_API도_로그인과_입력을_확인한다(self):
         self.assertEqual(self.client.post('/api/speech/hear/').status_code, 401)

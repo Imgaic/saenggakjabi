@@ -1,18 +1,14 @@
-"""귀(Whisper)와 입(Supertonic). 둘 다 이 컴퓨터 안에서만 돌고, 소리는 저장하지 않는다."""
+"""귀(Cohere Transcribe)와 입(Supertonic). 둘 다 이 컴퓨터 안에서만 돌고, 소리는 저장하지 않는다."""
 import io
 import re
-import subprocess
-import tempfile
-import wave
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache, lru_cache
-from pathlib import Path
 
 from django.conf import settings
 
 RATE = 16000                 # 받아쓰기가 받는 소리: 1초에 16,000번 잰 16비트 정수
 QUIET = 0.004                # 이보다 작은 소리뿐이면 조용한 것으로 본다
-# 조용하거나 잡음뿐일 때 Whisper가 지어내는 말. 이 말만 들렸다면 버린다
+# 조용하거나 잡음뿐일 때 받아쓰기 모델이 지어내기 쉬운 말. 이 말만 들렸다면 버린다
 MADE_UP = {'감사합니다', '시청해주셔서감사합니다', '구독과좋아요부탁드립니다', '다음영상에서만나요', 'MBC뉴스이덕영입니다'}
 
 # 모델은 만든 스레드에서만 안전하게 쓸 수 있어, 귀와 입에 전담 스레드를 하나씩 둔다
@@ -32,18 +28,22 @@ def _run(pool, work, *args):
 
 
 # ---------- 귀 ----------
+@cache
+def _ears():
+    import transcribe_cpp
+    model = transcribe_cpp.Model(settings.VOICE_DIR / 'asr/cohere-transcribe-2.0-Q8_0.gguf', backend='cpu')
+    return model, model.session()
+
+
 def _hear(pcm):
-    import mlx_whisper
     import numpy as np
     sound = np.frombuffer(pcm, '<i2').astype(np.float32) / 32768
     frames = sound[:len(sound) // 480 * 480].reshape(-1, 480)
     if not len(frames) or np.sqrt((frames ** 2).mean(axis=1)).max() < QUIET:
         return ''
     edge = np.zeros(RATE // 2, np.float32)   # 앞뒤에 여백이 있어야 짧은 말을 덜 틀린다
-    result = mlx_whisper.transcribe(
-        np.concatenate([edge, sound, edge]), path_or_hf_repo=str(settings.VOICE_DIR / 'whisper-turbo'),
-        language='ko', condition_on_previous_text=False)
-    return result['text'].strip()
+    _, session = _ears()
+    return session.run(np.concatenate([edge, sound, edge]), language='ko').text.strip()
 
 
 def hear(pcm):
@@ -87,23 +87,22 @@ def _say(text):
     import numpy as np
     tts, style = _voice()
     sound, _ = tts.synthesize(text, voice_style=style, lang='ko')
+    return _shrink((np.clip(sound.squeeze(), -1, 1) * 32767).astype(np.int16), tts.sample_rate)
+
+
+def _shrink(sound, rate):
+    """폰으로 보내기 전에 AAC로 줄인다. 10초에 900KB가 90KB가 된다"""
+    import av
     out = io.BytesIO()
-    with wave.open(out, 'wb') as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(tts.sample_rate)
-        w.writeframes((np.clip(sound.squeeze(), -1, 1) * 32767).astype('<i2').tobytes())
-    return _shrink(out.getvalue())
-
-
-def _shrink(wav):
-    """맥에 들어 있는 변환기로 줄인다. 10초에 900KB가 90KB가 된다"""
-    with tempfile.TemporaryDirectory() as tmp:
-        before, after = Path(tmp, 'a.wav'), Path(tmp, 'a.m4a')
-        before.write_bytes(wav)
-        subprocess.run(['/usr/bin/afconvert', '-f', 'm4af', '-d', 'aac', '-b', '64000', before, after],
-                       check=True, capture_output=True, timeout=20)
-        return after.read_bytes()
+    with av.open(out, 'w', format='mp4') as f:
+        stream = f.add_stream('aac', rate=rate, layout='mono')
+        stream.codec_context.bit_rate = 64000
+        frame = av.AudioFrame.from_ndarray(sound[None], format='s16', layout='mono')
+        frame.sample_rate = rate
+        for part in (frame, None):   # None은 남은 소리를 마저 내보내라는 뜻
+            for packet in stream.encode(part):
+                f.mux(packet)
+    return out.getvalue()
 
 
 @lru_cache(maxsize=32)
