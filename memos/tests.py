@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import skipUnless
 from unittest.mock import Mock, patch
 
+from axes.models import AccessAttempt
 from django.contrib.auth.models import User
 from django.test import Client, TestCase
 from django.utils import timezone
@@ -181,6 +182,33 @@ class MemoTest(TestCase):
         self.assertEqual(self.send('patch', f'/api/memos/{memo.id}/', {'status': 'done'}).status_code, 200)
         self.assertIn('모임을 줄일까', next((self.root / 'ideas').glob('*.md')).read_text(encoding='utf-8'))
         self.assertEqual((self.root / 'wiki/decisions/book-club.md').read_text(encoding='utf-8'), PAGE)
+
+
+class LoginTest(TestCase):
+    def setUp(self):
+        User.objects.create_user('me', password='right-one')
+
+    def login(self, password, name='me'):
+        return self.client.post('/login/', {'username': name, 'password': password})
+
+    def test_다섯_번_틀리면_맞는_비밀번호도_15분_동안_막는다(self):
+        self.assertEqual([self.login('wrong').status_code for _ in range(5)], [200, 200, 200, 200, 429])
+        blocked = self.login('right-one')
+        self.assertEqual(blocked.status_code, 429)
+        self.assertContains(blocked, '15분 뒤에', status_code=429)
+        for minutes, status in ((14, 429), (16, 302)):   # 틀린 시각을 과거로 옮겨 시간이 지난 것처럼 만든다
+            AccessAttempt.objects.update(attempt_time=timezone.now() - timedelta(minutes=minutes))
+            self.assertEqual(self.login('right-one').status_code, status)
+
+    def test_브라우저를_바꿔_가며_틀려도_막는다(self):
+        tries = [Client(headers={'user-agent': f'browser-{n}'}).post('/login/', {'username': 'me', 'password': 'wrong'}).status_code
+                 for n in range(6)]
+        self.assertEqual(tries, [200, 200, 200, 200, 429, 429])
+
+    def test_로그인에_성공하면_틀린_횟수를_다시_센다(self):
+        for _ in range(2):
+            self.assertEqual([self.login('wrong').status_code for _ in range(4)], [200] * 4)
+            self.assertEqual(self.login('right-one').status_code, 302)
 
 
 class SpeechTest(TestCase):

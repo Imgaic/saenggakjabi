@@ -57,9 +57,19 @@ cp .env.example .env        # 열어서 아래 값을 채운다
 | `asr/cohere-transcribe-2.0-Q8_0.gguf` | `handy-computer/cohere-transcribe-2.0-gguf` |
 | `supertonic-3/` | `Supertone/supertonic-3` |
 
-폰의 브라우저는 HTTPS 주소에서만 마이크를 켜 준다. 폰으로 쓰려면 HTTPS 주소를 만들어 `EXTRA_HOSTS`에 적고 `DEBUG`를 비운다.
+## 늘 켜 두고 폰으로 쓰기
+
+`runserver`는 고치면서 볼 때만 쓰고, 늘 켜 둘 때는 `serve.py`(Waitress)로 켠다.
+
+```bash
+.venv/bin/python serve.py
+```
+
+폰의 브라우저는 HTTPS 주소에서만 마이크를 켜 준다. 폰용 HTTPS 주소를 만들어 `.env`의 `EXTRA_HOSTS`에 적고 `DEBUG`를 비운다. `serve.py`는 이 컴퓨터 안(127.0.0.1:8010)에서만 받으므로, HTTPS로 받아 넘겨 주는 프로그램이 따로 있어야 한다.
+
+로그인을 다섯 번 틀리면 15분 동안 막힌다. 바로 풀려면 `manage.py axes_reset`을 실행한다.
 
 ## 아직 안 되는 것
 
 - 짧은 말("확정해", "됐어")은 잘못 들을 때가 있다.
-- 늘 켜 두는 서버로 쓰려면 정적 파일 제공과 로그인 시도 제한을 더해야 한다.
+- 컴퓨터를 켤 때 서버가 저절로 켜지게 하는 설정은 아직 없다.

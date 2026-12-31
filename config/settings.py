@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -44,16 +45,19 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'axes',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',   # DEBUG를 꺼도 CSS와 JS를 내준다
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -122,6 +126,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+WHITENOISE_USE_FINDERS = True   # 앱 폴더의 static을 바로 읽는다(collectstatic이 필요 없다)
 
 
 # Email
@@ -135,6 +140,16 @@ MAILERS = {
 
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/'
+
+# 로그인을 다섯 번 틀리면 15분 동안 막는다. 폰의 요청도 이 컴퓨터가 보낸 것처럼 들어오므로 주소가 아니라 아이디로 센다
+AUTHENTICATION_BACKENDS = ['axes.backends.AxesStandaloneBackend', 'django.contrib.auth.backends.ModelBackend']
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = ['username']
+AXES_RESET_ON_SUCCESS = True
+SILENCED_SYSTEM_CHECKS = ['axes.W006']   # 주소로 세지 않는다는 경고. 브라우저를 바꿔도 막히는지는 테스트로 확인한다
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False   # 막힌 동안 더 틀려도 시간이 늘어나지 않는다
+AXES_LOCKOUT_TEMPLATE = 'registration/login.html'
 
 # 생각잡이 설정
 ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY', '')
