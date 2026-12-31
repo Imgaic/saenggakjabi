@@ -62,7 +62,7 @@ cp .env.example .env        # 열어서 아래 값을 채운다
 `runserver`는 고치면서 볼 때만 쓰고, 늘 켜 둘 때는 `serve.py`(Waitress)로 켠다.
 
 ```bash
-.venv/bin/python serve.py
+.venv/bin/python serve.py              # 기록을 파일로 남기려면 뒤에 server.log
 ```
 
 폰의 브라우저는 HTTPS 주소에서만 마이크를 켜 준다. 폰용 HTTPS 주소를 만들어 `.env`의 `EXTRA_HOSTS`에 적고 `DEBUG`를 비운다. `serve.py`는 이 컴퓨터 안(127.0.0.1:8010)에서만 받으므로, HTTPS로 받아 넘겨 주는 프로그램(예: Tailscale Serve나 Funnel)이 따로 있어야 한다.
