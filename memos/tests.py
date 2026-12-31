@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import tempfile
 import uuid
 from datetime import timedelta
@@ -10,6 +11,7 @@ from unittest.mock import Mock, patch
 
 from axes.models import AccessAttempt
 from django.contrib.auth.models import User
+from django.core.management import call_command
 from django.test import Client, TestCase
 from django.utils import timezone
 
@@ -204,6 +206,14 @@ class LoginTest(TestCase):
         self.assertContains(self.login('other-one', username='other'), '비밀번호가 맞지 않습니다')
         self.me.delete()
         self.assertEqual(self.login('right-one').status_code, 200)
+
+    def test_새_비밀번호를_만들면_예전_비밀번호와_로그인은_끊긴다(self):
+        self.login('right-one')
+        out = io.StringIO()
+        call_command('newpassword', stdout=out)
+        made = re.search(r'(\w{4}-){4}\w{4}', out.getvalue()).group()
+        self.assertEqual(self.client.get('/api/memos/').status_code, 401)
+        self.assertEqual((self.login('right-one').status_code, self.login(made).status_code), (200, 302))
 
     def test_이름을_바꿔_보내도_틀린_횟수는_함께_센다(self):
         self.assertEqual([self.login('wrong', username=f'n{n}').status_code for n in range(6)], [200, 200, 200, 200, 429, 429])

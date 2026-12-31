@@ -67,7 +67,7 @@ cp .env.example .env        # 열어서 아래 값을 채운다
 
 폰의 브라우저는 HTTPS 주소에서만 마이크를 켜 준다. 폰용 HTTPS 주소를 만들어 `.env`의 `EXTRA_HOSTS`에 적고 `DEBUG`를 비운다. `serve.py`는 이 컴퓨터 안(127.0.0.1:8010)에서만 받으므로, HTTPS로 받아 넘겨 주는 프로그램(예: Tailscale Serve나 Funnel)이 따로 있어야 한다.
 
-혼자 쓰는 서버라 로그인은 비밀번호만 받고, `createsuperuser`로 만든 첫 계정과 견준다. 주소를 인터넷에 공개한다면 비밀번호를 길고 추측할 수 없게 정한다(`manage.py changepassword`). 한 번 로그인하면 90일 동안 유지된다. 다섯 번 틀리면 15분 동안 막힌다. 바로 풀려면 `manage.py axes_reset`을 실행한다.
+혼자 쓰는 서버라 로그인은 비밀번호만 받고, `createsuperuser`로 만든 첫 계정과 견준다. 주소를 인터넷에 공개한다면 비밀번호를 길고 추측할 수 없게 정한다(`manage.py newpassword`를 실행하면 무작위로 만들어 바꾼 뒤 한 번 보여 준다). 한 번 로그인하면 90일 동안 유지된다. 다섯 번 틀리면 15분 동안 막힌다. 바로 풀려면 `manage.py axes_reset`을 실행한다.
 
 ## 아직 안 되는 것
 
