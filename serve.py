@@ -13,7 +13,7 @@ def log_to(path):
     """화면 없이 돌 때 모든 출력을 파일에 남긴다. 5MB를 넘으면 켤 때 .old로 옮긴다."""
     if os.path.exists(path) and os.path.getsize(path) > 5_000_000:
         os.replace(path, path + '.old')
-    log = open(path, 'a', encoding='utf-8')
+    log = sys.stdout = sys.stderr = open(path, 'a', buffering=1, encoding='utf-8')
     os.dup2(log.fileno(), 1)   # 받아쓰기 라이브러리가 직접 쓰는 출력까지 옮긴다
     os.dup2(log.fileno(), 2)
 
